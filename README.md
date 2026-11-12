@@ -22,12 +22,12 @@ Rank 6 of 24 in the phylo Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How MosaicTree works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot.*
 
-MosaicTree reads aligned FASTA and builds a neighbor-joining tree from corrected pairwise distances, blended equally with pairwise likelihood estimates unless the alignment exceeds both 2,500 taxa and 1,500 columns.
-Above 2,000 active clusters, joining searches maintained neighbor lists of at most 24 candidates, so pair choice is approximate.
-Directional, scaled pruning uses GTR exchangeabilities estimated from regularized mismatch counts or bundled LG exchangeabilities, with empirical frequencies and four gamma categories whose shape is selected from seven values.
-Bounded Newton updates and batched nearest-neighbor interchanges retain the best sampled-site likelihood; a further search tests selected near-neutral interchanges.
-Topology, branch-length and gamma-shape fits use at most 16,384 columns below 3,000 taxa or 800 otherwise, with further reductions from a memory estimate.
-It writes Newick with branch lengths; when a cap binds, these likelihood fits use the sampled columns.
+- Blend corrected distances equally with likelihood estimates unless both 2,500 taxa and 1,500 columns are exceeded
+- Build neighbor joining with at most 24 candidate neighbors above 2,000 active clusters
+- Use GTR exchangeabilities from mismatch counts or bundled LG, with empirical frequencies and four gamma categories
+- Fit topology, branch lengths and gamma shape on at most 16,384 columns below 3,000 taxa or 800 columns otherwise
+- Apply bounded Newton updates and batched nearest-neighbor interchanges, then test selected near-neutral interchanges
+- Output Newick with branch lengths
 
 ## Design compared with established tools
 
