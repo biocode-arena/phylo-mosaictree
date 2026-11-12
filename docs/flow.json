@@ -1,0 +1,653 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "MosaicTree",
+  "category": "phylo",
+  "source": {
+    "files": [
+      "build.sh",
+      "lg.dat",
+      "likelihood.hpp",
+      "run.sh",
+      "tree.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "tree",
+      "label": "Inferred tree",
+      "format": "Newick with branch lengths"
+    }
+  ],
+  "stages": [
+    {
+      "id": "read",
+      "title": "Read and count states",
+      "detail": "Read n aligned taxa; detect DNA or amino acids (AA); normalize state counts with 0.01 pseudocounts.",
+      "methods": [
+        "substitution_model/state_frequencies/state_frequency_estimation"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "alignment"
+      ],
+      "evidence": [
+        {
+          "file": "tree.cpp",
+          "lines": [
+            13,
+            13
+          ],
+          "snippet": "ifstream in(argv[1]);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            16,
+            16
+          ],
+          "snippet": "bool dna=(nuc+other==0)||other*100<(nuc+other)*2;"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            18,
+            18
+          ],
+          "snippet": "vector<double> freq(S,0.01);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            20,
+            20
+          ],
+          "snippet": "for(auto&x:freq){x/=sum;c-=x*x;}"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Compute pairwise distances",
+      "detail": "Correct canonical-state mismatch fractions for composition; blend two corrections when n>2,500.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "tree.cpp",
+          "lines": [
+            24,
+            24
+          ],
+          "snippet": "double p=valid?double(diff)/valid:c*.95;"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            24,
+            24
+          ],
+          "snippet": "double d=min(6.0,c*(1/sqrt(z)-1)*2);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            24,
+            24
+          ],
+          "snippet": "if(n>2500){double d2=min(8.0,c*.5*(1/(z*z)-1));d=(d+d2)*.5;}"
+        }
+      ]
+    },
+    {
+      "id": "refine",
+      "title": "Refine pairwise distances",
+      "detail": "Fit a four-rate DNA or protein model; search 256 lengths and blend equally with initial distances.",
+      "methods": [],
+      "condition": "If n≤2,500 or sites≤1,500",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            28,
+            28
+          ],
+          "snippet": "if(n>2500&&L>1500)return;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            28,
+            28
+          ],
+          "snippet": "Model m(S,freq,seq,dna,D);const int G=256;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            32,
+            32
+          ],
+          "snippet": "if(valid<20)continue;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            33,
+            33
+          ],
+          "snippet": "double blend=0.5*old+0.5*grid[best];"
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "title": "Build a starting tree",
+      "detail": "Neighbor joining: use 24 near candidates above 2,000 clusters, then all pairs; floor lengths at 1e-5.",
+      "methods": [
+        "starting_tree/distance_based/neighbor_joining"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "tree.cpp",
+          "lines": [
+            29,
+            29
+          ],
+          "snippet": "const int K=24;vector<vector<Candidate>> near(n);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            41,
+            41
+          ],
+          "snippet": "double q=(m-2)*D[(size_t)i*n+j]-rows[i]-rows[j];"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            48,
+            48
+          ],
+          "snippet": "if(v.size()<4)refill(i);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            52,
+            52
+          ],
+          "snippet": "double la=max(1e-5,limb),lb=max(1e-5,dij-limb);"
+        },
+        {
+          "file": "tree.cpp",
+          "lines": [
+            55,
+            55
+          ],
+          "snippet": "linkedge(u,cluster[a],(ab+ac-bc)*.5);"
+        }
+      ]
+    },
+    {
+      "id": "dna",
+      "title": "Refit the DNA model",
+      "detail": "For n≥4, fit six exchangeabilities from up to five near taxa per sampled row.",
+      "methods": [
+        "substitution_model/nucleotide_model/general_time_reversible"
+      ],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "tree.cpp",
+          "lines": [
+            56,
+            56
+          ],
+          "snippet": "if(n>=4){MLSearch search(n,seqs,dna,freq,D,next);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            38,
+            38
+          ],
+          "snippet": "model(S,freq,seq_,dna_,D)"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            15,
+            15
+          ],
+          "snippet": "int nk=min(5,(int)near.size());"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            17,
+            17
+          ],
+          "snippet": "double v=(cnt[i][j]+cnt[j][i]+tot*.01+1.0)/(pi[i]*pi[j]);"
+        }
+      ]
+    },
+    {
+      "id": "protein",
+      "title": "Load the protein model",
+      "detail": "Load fixed amino-acid exchangeabilities; keep empirical frequencies.",
+      "methods": [
+        "substitution_model/amino_acid_model/empirical_amino_acid_matrix"
+      ],
+      "condition": "If AA, n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            11,
+            11
+          ],
+          "snippet": "if(!dna) {ifstream in(\"lg.dat\");"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            11,
+            11
+          ],
+          "snippet": "in>>x;R[i*S+j]=R[j*S+i]=x;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            38,
+            38
+          ],
+          "snippet": "model(S,freq,seq_,dna_,D)"
+        }
+      ]
+    },
+    {
+      "id": "prune",
+      "title": "Sample sites and score tree",
+      "detail": "Prune over four rates; cap sites at 16,384 for n<3,000, else 800; reduce further for memory limits.",
+      "methods": [
+        "likelihood_evaluation/exact_evaluation/felsenstein_pruning"
+      ],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            39,
+            39
+          ],
+          "snippet": "int lim=(int)min(n<3000?16384LL:800LL,maxsites);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            39,
+            39
+          ],
+          "snippet": "sites[i]=sample_site(i,P,L);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            55,
+            55
+          ],
+          "snippet": "z+=M[(c*S+i)*S+j]*(double)a[off+j]*b[off+j];"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            88,
+            88
+          ],
+          "snippet": "scales+=log(max(x*.25,1e-300));"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            99,
+            99
+          ],
+          "snippet": "double bestll=likelihood();"
+        }
+      ]
+    },
+    {
+      "id": "lengths",
+      "title": "Optimize branch lengths",
+      "detail": "Refresh pruning messages; use up to 7 clipped Newton steps per tip or internal arrangement, in [1e-5,5].",
+      "methods": [
+        "parameter_optimisation/univariate_search/newton_raphson"
+      ],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            101,
+            101
+          ],
+          "snippet": "messages();edgeU.clear();edgeV.clear();"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "coeff(A,B,C,D,co);auto old=optimize(co,oldlen);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            108,
+            108
+          ],
+          "snippet": "tiplen[leaf]=optimize(co,tree[leaf].len[0]).second;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            77,
+            77
+          ],
+          "snippet": "for(int it=0;it<7;it++){"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            77,
+            77
+          ],
+          "snippet": "double step=z[2]<-1e-9?-z[1]/z[2]:(z[1]>0?.3:-.3);"
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "title": "Score local swaps",
+      "detail": "Compare two nearest-neighbor interchanges per edge with fixed incoming messages and fitted central lengths.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring"
+      ],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "coeff(A,C,B,D,co);auto x=optimize(co,oldlen);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "coeff(A,D,B,C,co);auto y=optimize(co,oldlen);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            104,
+            104
+          ],
+          "snippet": "double gain=x.first-old.first,bl=x.second;"
+        }
+      ]
+    },
+    {
+      "id": "moves",
+      "title": "Apply improving swaps",
+      "detail": "Rank gains; accept separated moves with gain≥0.05; update branch lengths on unblocked edges.",
+      "methods": [
+        "topology_search/local_rearrangement/nni_hill_climbing"
+      ],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            109,
+            109
+          ],
+          "snippet": "sort(idx.begin(),idx.end(),[&](int a,int b){return res[a][0]>res[b][0];});"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            110,
+            110
+          ],
+          "snippet": "if(res[e][0]<0.05||blocked[u]||blocked[v]||(round==0&&frozen.count({u,v})))continue;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            112,
+            112
+          ],
+          "snippet": "if(!blocked[u]&&!blocked[v])tree[u].len[slot(u,v)]=tree[v].len[slot(v,u)]=res[e][3];"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            113,
+            113
+          ],
+          "snippet": "tree[leaf].len[0]=tree[u].len[slot(u,leaf)]=tiplen[leaf];"
+        }
+      ]
+    },
+    {
+      "id": "gamma",
+      "title": "Fit gamma rate variation",
+      "detail": "Choose shape from {0.125,0.25,0.5,1,2,4,8} by tree likelihood; use four equal-weight bin means.",
+      "methods": [
+        "rate_heterogeneity/parametric_rate_distribution/discrete_gamma"
+      ],
+      "condition": "If round 3 or 8",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            114,
+            114
+          ],
+          "snippet": "if(adjustshape&&(round==2||round==7)){fitshape();stagnant=0;}"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            90,
+            90
+          ],
+          "snippet": "for(double a:{.125,.25,.5,1.,2.,4.,8.})"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            82,
+            82
+          ],
+          "snippet": "model.rates[k]=4*(upper-last);last=upper;"
+        }
+      ]
+    },
+    {
+      "id": "retain",
+      "title": "Keep the best tree",
+      "detail": "Rescore; save gains>1e-5; stop on stagnation or round limit; restore best tree and rates at search end.",
+      "methods": [],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            115,
+            115
+          ],
+          "snippet": "double ll=likelihood();if(ll>bestll+1e-5)"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            115,
+            115
+          ],
+          "snippet": "if((stagnant>=3&&round>=5)||noimprove>=6)break;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            117,
+            117
+          ],
+          "snippet": "tree=move(besttree);copy(bestrates.begin(),bestrates.end(),model.rates);"
+        }
+      ]
+    },
+    {
+      "id": "escape",
+      "title": "Test perturbed trees",
+      "detail": "Try cached swaps; if any apply, search up to 7 rounds for n≥5,000, else 10; retain tree unless score falls.",
+      "methods": [],
+      "condition": "If n≥4",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "tree.cpp",
+          "lines": [
+            56,
+            56
+          ],
+          "snippet": "search.search(n>=5000?10:18);search.escape();"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            120,
+            120
+          ],
+          "snippet": "int count=0,cap=max(1,n/40);frozen.clear();"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            121,
+            121
+          ],
+          "snippet": "if((h&3)!=0)continue;"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            122,
+            122
+          ],
+          "snippet": "search(n>=5000?7:10,false);"
+        },
+        {
+          "file": "likelihood.hpp",
+          "lines": [
+            122,
+            122
+          ],
+          "snippet": "if(after+1e-5<before){tree=move(backup);"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "read"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "refine"
+    ],
+    [
+      "join"
+    ],
+    [
+      "dna",
+      "protein"
+    ],
+    [
+      "prune"
+    ],
+    [
+      "lengths"
+    ],
+    [
+      "local"
+    ],
+    [
+      "moves"
+    ],
+    [
+      "gamma"
+    ],
+    [
+      "retain"
+    ],
+    [
+      "escape"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 6,
+      "last_row": 10,
+      "label": "Up to 18 rounds; 10 if n≥5,000"
+    }
+  ],
+  "bypass": []
+}

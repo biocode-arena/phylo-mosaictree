@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": false,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Read and count states",
+    "Compute pairwise distances",
+    "Refine pairwise distances",
+    "Build a starting tree",
+    "Refit the DNA model",
+    "Load the protein model",
+    "Sample sites and score tree",
+    "Optimize branch lengths",
+    "Score local swaps",
+    "Apply improving swaps",
+    "Fit gamma rate variation",
+    "Keep the best tree",
+    "Test perturbed trees"
+  ],
+  "tool": "MosaicTree",
+  "category": "phylo",
+  "ontology_task": "phylo",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 27,
+  "tool_method_count": 9,
+  "ontology_outside_count": 0,
+  "ontology_alt": "MosaicTree ranks 6 of 24 in phylo (Combined 77.9, SOTA baseline 82.4). It uses 9 ontology methods; 0 are outside the reference library."
+}
